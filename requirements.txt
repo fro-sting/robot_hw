@@ -1,0 +1,9 @@
+mujoco
+numpy
+scipy
+matplotlib
+imageio
+imageio-ffmpeg
+pyyaml
+tqdm
+torch

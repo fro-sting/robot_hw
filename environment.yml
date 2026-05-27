@@ -1,0 +1,16 @@
+name: wheel-leg-mujoco
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - mujoco
+      - numpy
+      - scipy
+      - matplotlib
+      - imageio
+      - imageio-ffmpeg
+      - pyyaml
+      - tqdm
+      - torch

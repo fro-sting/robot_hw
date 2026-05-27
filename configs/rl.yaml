@@ -1,0 +1,44 @@
+controller:
+  type: rl
+  checkpoint_path: null
+  observation_type: low_dim
+  action_type: normalized_torque
+  device: cpu
+  tau_wheel_limit: 120.0
+  tau_knee_limit: 300.0
+  tau_hip_limit: 300.0
+  body_height_ref: 0.86
+  fallback: classic
+
+task:
+  scenario: flat
+  dt: 0.002
+  duration: 8.0
+  v_ref: 2.0
+  command_ramp: 4.0
+  max_abs_pitch: 0.7
+  min_body_height: 0.35
+
+reward:
+  alive: 0.05
+  speed_error: 1.0
+  pitch: 0.6
+  pitch_rate: 0.1
+  height_error: 1.0
+  torque: 0.001
+  fall_penalty: 10.0
+
+ppo:
+  total_steps: 100000
+  num_envs: 1
+  rollout_steps: 2048
+  train_epochs: 10
+  minibatch_size: 256
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_ratio: 0.2
+  learning_rate: 0.0003
+  entropy_coef: 0.01
+  value_coef: 0.5
+  max_grad_norm: 0.5
+  hidden_sizes: [64, 64]

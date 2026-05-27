@@ -1,0 +1,24 @@
+Tue May 26 23:29:04 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:29:49 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:30:55 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:34:39 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:35:03 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:35:55 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:37:58 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
+Tue May 26 23:38:09 2026
+ERROR: mjv_updateCamera: track body id is outside valid range
+
