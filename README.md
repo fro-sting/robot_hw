@@ -15,7 +15,7 @@
 所有命令建议使用这个 conda 激活格式：
 
 ```bash
-cd /home/frosting/26spring/hw_robot2/wheel_leg_control_mujoco
+cd /path/to/wheel_leg_control_mujoco
 eval "$(conda shell.bash hook)" && conda activate wheel-leg-mujoco
 ```
 
@@ -156,6 +156,42 @@ eval "$(conda shell.bash hook)" && conda activate wheel-leg-mujoco && python -m 
 - `--keep-viewer-open`
 - `--no-plot`
 - `--plot-output outputs/custom_name.png`
+
+## 报告图生成
+
+单次实验的简洁报告图：
+
+```bash
+python -m src.plot_report \
+  --input outputs/logs/mpc_terrain_YYYYMMDD_HHMMSS.npz \
+  --save outputs/report_figures/mpc_terrain.png \
+  --title "MPC on terrain" \
+  --terrain-view
+```
+
+多个控制器横向对比：
+
+```bash
+python -m src.plot_compare \
+  --inputs outputs/logs/rl_terrain_YYYYMMDD_HHMMSS.npz outputs/logs/mpc_terrain_YYYYMMDD_HHMMSS.npz \
+  --labels RL MPC \
+  --save outputs/report_figures/compare_terrain.png \
+  --title "RL vs MPC on terrain"
+```
+
+把代表性 `.npz` 汇总成 CSV 和 Markdown 表：
+
+```bash
+python -m src.summarize_results outputs/logs/*.npz \
+  --save outputs/summary.csv \
+  --markdown outputs/summary.md
+```
+
+只跑少量代表性报告实验：
+
+```bash
+RL_CKPT=outputs/checkpoints/rl_ppo_best.pt scripts/run_report_experiments.sh
+```
 
 ## 代码结构
 

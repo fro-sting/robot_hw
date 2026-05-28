@@ -5,9 +5,12 @@ import numpy as np
 
 
 def terrain_height(x: float) -> float:
-    return 0.03 * math.sin(2.0 * math.pi * x / 1.5) + 0.015 * math.sin(
+    return 0.02 * math.sin(2.0 * math.pi * x / 1.5) + 0.01 * math.sin(
         2.0 * math.pi * x / 0.5
     )
+    # return 0.04 * math.sin(2.0 * math.pi * x / 1.8) + 0.02 * math.sin(
+    #     2.0 * math.pi * x / 0.6
+    # )
 
 
 def ground_height(x: float) -> float:

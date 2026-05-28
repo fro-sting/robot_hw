@@ -106,6 +106,9 @@ def run_one(
             if args.command_ramp is not None
             else config.get("task", {}).get("command_ramp", 4.0)
         )
+        task_config = config.get("task", {})
+        max_abs_pitch = float(task_config.get("max_abs_pitch", 0.9))
+        min_body_height = float(task_config.get("min_body_height", 0.40))
 
         n_steps = int(np.ceil(args.duration / args.dt))
         wall_start = time.perf_counter()
@@ -131,6 +134,12 @@ def run_one(
                     time.sleep(sleep_time)
 
             if not np.isfinite([state.x, state.z, state.theta]).all():
+                break
+            if abs(state.theta) > max_abs_pitch or state.body_height < min_body_height:
+                print(
+                    "Evaluation stopped because the robot fell "
+                    f"(theta={state.theta:.3f}, body_height={state.body_height:.3f})."
+                )
                 break
 
         if args.render and args.keep_viewer_open:

@@ -2,31 +2,31 @@ controller:
   type: classic
   wheel_radius: 0.1
 
-  Kx: 15.0
+  Kx: 2.0
   Kv: 60.0
-  Ktheta: 100.0
-  Komega: 30.0
+  Ktheta: -150.0
+  Komega: -60.0
 
-  Kp_body: 800.0
-  Kd_body: 150.0
+  Kp_body: 1000.0
+  Kd_body: 180.0
 
-  body_height_ref: 0.86
-  q_hip_ref: 1.1
-  q_knee_ref: -1.7
+  body_height_ref: 0.70
+  q_hip_ref: 1.3
+  q_knee_ref: -2.0
   body_mass: 51.1
   gravity: 9.81
   thigh_length: 0.5
   shank_length: 0.5
   Kp_height: 1800.0
   Kd_height: 260.0
-  Kp_knee: 80.0
-  Kd_knee: 12.0
-  Kp_hip: 180.0
-  Kd_hip: 20.0
+  Kp_knee: 800.0
+  Kd_knee: 60.0
+  Kp_hip: 500.0
+  Kd_hip: 45.0
   min_leg_force_z: 50.0
   max_leg_force_z: 900.0
 
-  tau_wheel_limit: 120.0
+  tau_wheel_limit: 40.0
   tau_knee_limit: 300.0
   tau_hip_limit: 300.0
 

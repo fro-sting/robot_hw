@@ -39,6 +39,12 @@ class MPCController(BaseController):
         self.R_tau_wheel = float(self.params.get("R_tau_wheel", 0.01))
         self.R_tau_knee = float(self.params.get("R_tau_knee", 0.01))
         self.R_tau_hip = float(self.params.get("R_tau_hip", 0.01))
+        self.Ktheta = float(self.params.get("Ktheta", -150.0))
+        self.Komega = float(self.params.get("Komega", -60.0))
+        self.Kp_body = float(self.params.get("Kp_body", 1000.0))
+        self.Kd_body = float(self.params.get("Kd_body", 180.0))
+        self.mpc_wheel_blend = float(self.params.get("mpc_wheel_blend", 0.02))
+        self.mpc_leg_blend = float(self.params.get("mpc_leg_blend", 0.0))
 
         # Physics
         self.m_total = float(self.params.get("body_mass", 51.1))
@@ -47,7 +53,13 @@ class MPCController(BaseController):
         self.l2 = float(self.params.get("shank_length", 0.5))
         self.g = float(self.params.get("gravity", 9.81))
         self.I_yy = float(self.params.get("I_yy", 0.5))
-        self.body_height_ref = float(self.params.get("body_height_ref", 0.86))
+        self.body_height_ref = float(self.params.get("body_height_ref", 0.70))
+        self.q_hip_ref = float(self.params.get("q_hip_ref", 1.3))
+        self.q_knee_ref = float(self.params.get("q_knee_ref", -2.0))
+        self.Kp_hip = float(self.params.get("Kp_hip", 500.0))
+        self.Kd_hip = float(self.params.get("Kd_hip", 45.0))
+        self.Kp_knee = float(self.params.get("Kp_knee", 800.0))
+        self.Kd_knee = float(self.params.get("Kd_knee", 60.0))
 
         # Limits
         self.tau_wheel_limit = float(self.params.get("tau_wheel_limit", 120.0))
@@ -73,25 +85,25 @@ class MPCController(BaseController):
         classic_defaults = {
             "type": "classic",
             "wheel_radius": 0.1,
-            "Kx": 15.0,
-            "Kv": 60.0,
-            "Ktheta": 100.0,
-            "Komega": 30.0,
-            "Kp_body": 800.0,
-            "Kd_body": 150.0,
-            "body_height_ref": self.params.get("body_height_ref", 0.86),
-            "q_hip_ref": 1.1,
-            "q_knee_ref": -1.7,
+            "Kx": self.params.get("Kx", 2.0),
+            "Kv": self.params.get("Kv", 60.0),
+            "Ktheta": self.Ktheta,
+            "Komega": self.Komega,
+            "Kp_body": self.Kp_body,
+            "Kd_body": self.Kd_body,
+            "body_height_ref": self.params.get("body_height_ref", 0.70),
+            "q_hip_ref": self.q_hip_ref,
+            "q_knee_ref": self.q_knee_ref,
             "body_mass": 51.1,
             "gravity": 9.81,
             "thigh_length": 0.5,
             "shank_length": 0.5,
             "Kp_height": 1800.0,
             "Kd_height": 260.0,
-            "Kp_knee": 80.0,
-            "Kd_knee": 12.0,
-            "Kp_hip": 180.0,
-            "Kd_hip": 20.0,
+            "Kp_knee": self.Kp_knee,
+            "Kd_knee": self.Kd_knee,
+            "Kp_hip": self.Kp_hip,
+            "Kd_hip": self.Kd_hip,
             "min_leg_force_z": 50.0,
             "max_leg_force_z": 900.0,
             "tau_wheel_limit": self.tau_wheel_limit,
@@ -144,12 +156,29 @@ class MPCController(BaseController):
             tau_wheel, tau_hip, tau_knee = self._reduced_to_joint(
                 self.cached_u0, state
             )
+            stabilizer = self.fallback_controller.compute_control(
+                state, command, env_info, dt
+            )
+            tau_wheel = (
+                (1.0 - self.mpc_wheel_blend) * stabilizer.tau_wheel
+                + self.mpc_wheel_blend * tau_wheel
+            )
+            tau_hip = (
+                (1.0 - self.mpc_leg_blend) * stabilizer.tau_hip
+                + self.mpc_leg_blend * tau_hip
+            )
+            tau_knee = (
+                (1.0 - self.mpc_leg_blend) * stabilizer.tau_knee
+                + self.mpc_leg_blend * tau_knee
+            )
             control = ControlOutput(
                 tau_wheel=float(tau_wheel),
                 tau_knee=float(tau_knee),
                 tau_hip=float(tau_hip),
                 extra_info={
                     "mpc_fallback": False,
+                    "mpc_wheel_blend": self.mpc_wheel_blend,
+                    "mpc_leg_blend": self.mpc_leg_blend,
                     "mpc_horizon": self.horizon,
                     "mpc_solve_ms": self._solve_time_ms,
                     "mpc_cost": self._opt_cost,
@@ -183,6 +212,14 @@ class MPCController(BaseController):
         tau_wheel = self.r_wheel * F_wheel
         tau_hip = tau_pitch + dz_dqh * F_leg_z
         tau_knee = dz_dqk * F_leg_z
+        fx_pitch = -self.Ktheta * state.theta - self.Komega * state.theta_dot
+        tau_wheel += self.r_wheel * fx_pitch
+        tau_hip += -self.Kp_body * state.theta - self.Kd_body * state.theta_dot
+        tau_hip += -self.Kp_hip * (state.q_hip - self.q_hip_ref) - self.Kd_hip * state.qd_hip
+        tau_knee += -self.Kp_knee * (state.q_knee - self.q_knee_ref) - self.Kd_knee * state.qd_knee
+        tau_wheel = np.clip(tau_wheel, -self.tau_wheel_limit, self.tau_wheel_limit)
+        tau_hip = np.clip(tau_hip, -self.tau_hip_limit, self.tau_hip_limit)
+        tau_knee = np.clip(tau_knee, -self.tau_knee_limit, self.tau_knee_limit)
         return float(tau_wheel), float(tau_hip), float(tau_knee)
 
     # ------------------------------------------------------------------

@@ -101,12 +101,13 @@ class WheelLegEnv:
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)
         self.data.qpos[self.joint_qpos["root_x"]] = 2.0 if self.use_hfield_terrain else 0.0
-        # The torso body already has pos z=0.86 in the XML. The root_z slide
-        # stores an offset from that nominal pose, so zero is the standing pose.
-        self.data.qpos[self.joint_qpos["root_z"]] = 0.0
+        # The torso body already has pos z=0.86 in the XML. A tiny negative
+        # root_z offset starts the wheel in contact instead of free-falling
+        # into contact during the hidden settling phase.
+        self.data.qpos[self.joint_qpos["root_z"]] = -0.001
         self.data.qpos[self.joint_qpos["root_pitch"]] = 0.0
-        self.data.qpos[self.joint_qpos["hip"]] = 1.10
-        self.data.qpos[self.joint_qpos["knee"]] = -1.70
+        self.data.qpos[self.joint_qpos["hip"]] = 1.30
+        self.data.qpos[self.joint_qpos["knee"]] = -2.00
         self.data.qpos[self.joint_qpos["wheel"]] = 0.0
         self.data.qvel[:] = 0.0
         self.data.ctrl[:] = 0.0

@@ -9,12 +9,20 @@ controller:
   # Cost weights
   Q_v: 20.0           # velocity tracking
   Q_vz: 5.0           # vertical velocity penalty (needed for gravity compensation)
-  Q_theta: 150.0      # pitch penalty
-  Q_theta_dot: 15.0   # pitch rate penalty
-  Q_height: 30.0      # body height tracking
+  Q_theta: 450.0      # pitch penalty
+  Q_theta_dot: 80.0   # pitch rate penalty
+  Q_height: 40.0      # body height tracking
   R_tau_wheel: 0.005  # wheel torque regularization
   R_tau_knee: 0.005   # knee torque regularization
   R_tau_hip: 0.005    # hip torque regularization
+  Kx: 2.0
+  Kv: 60.0
+  Ktheta: -150.0
+  Komega: -60.0
+  Kp_body: 1000.0
+  Kd_body: 180.0
+  mpc_wheel_blend: 0.02
+  mpc_leg_blend: 0.0
 
   # Physical parameters
   body_mass: 51.1
@@ -25,10 +33,16 @@ controller:
   I_yy: 0.5           # torso pitch inertia (kg.m2)
 
   # Reference
-  body_height_ref: 0.86
+  body_height_ref: 0.70
+  q_hip_ref: 1.3
+  q_knee_ref: -2.0
+  Kp_hip: 500.0
+  Kd_hip: 45.0
+  Kp_knee: 800.0
+  Kd_knee: 60.0
 
   # Limits
-  tau_wheel_limit: 120.0
+  tau_wheel_limit: 40.0
   tau_knee_limit: 300.0
   tau_hip_limit: 300.0
   min_leg_force_z: 50.0

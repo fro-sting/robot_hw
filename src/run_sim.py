@@ -62,7 +62,7 @@ def parse_args():
     parser.add_argument(
         "--settle-time",
         type=float,
-        default=1.0,
+        default=0.2,
         help="Run a zero-speed hidden settling phase before logging/rendering.",
     )
     parser.add_argument(
@@ -121,6 +121,7 @@ def main():
         command.v_ref = 0.0
         command.x_ref = state.x
         env.data.time = 0.0
+        env.frames = []
 
         n_steps = int(np.ceil(args.duration / args.dt))
         wall_start = time.perf_counter()

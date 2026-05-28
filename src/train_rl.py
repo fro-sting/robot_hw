@@ -8,8 +8,10 @@ import torch
 import yaml
 from tqdm import tqdm
 
+from .disturbance import get_disturbance_force
 from .ppo import PPOTrainer
-from .rl_task import ACTION_DIM, OBS_DIM, WheelLegRLTask
+from .rl_task import ACTION_DIM, OBS_DIM, WheelLegRLTask, build_observation
+from .state import ControlOutput
 from .vec_env import SubprocVecTask
 
 
@@ -44,6 +46,47 @@ def append_log(path: str, row: dict):
         if not file_exists:
             writer.writeheader()
         writer.writerow(row)
+
+
+def collect_teacher_dataset(task: WheelLegRLTask, trainer: PPOTrainer, steps: int):
+    obs_list = []
+    action_list = []
+    obs = task.reset()
+    for _ in tqdm(range(int(steps)), desc="bc:teacher"):
+        state = task.env.get_state()
+        force_x = get_disturbance_force(state.t, task.scenario)
+        task.env.apply_disturbance(force_x)
+        task._update_command(state.t)
+        env_info = task.env.get_env_info()
+        teacher = task.stabilizer.compute_control(
+            state,
+            task.command,
+            env_info,
+            task.dt,
+        )
+        action = np.clip(
+            np.array(
+                [teacher.tau_wheel, teacher.tau_knee, teacher.tau_hip],
+                dtype=np.float32,
+            )
+            / task.torque_limits,
+            -1.0,
+            1.0,
+        )
+        trainer.obs_rms.update(obs)
+        obs_list.append(trainer.obs_rms.normalize(obs))
+        action_list.append(action)
+        control = ControlOutput(
+            tau_wheel=float(teacher.tau_wheel),
+            tau_knee=float(teacher.tau_knee),
+            tau_hip=float(teacher.tau_hip),
+        )
+        state = task.env.step(control)
+        obs = build_observation(state, task.command, task.env.get_env_info())
+        task.step_count += 1
+        if task._terminated(state) or task.step_count >= task.max_steps:
+            obs = task.reset()
+    return np.asarray(obs_list, dtype=np.float32), np.asarray(action_list, dtype=np.float32)
 
 
 def main():
@@ -89,6 +132,34 @@ def main():
             seed=args.seed,
         )
     trainer = PPOTrainer(OBS_DIM, ACTION_DIM, config=config, seed=args.seed, device=device)
+
+    bc_steps = int(ppo_cfg.get("bc_pretrain_steps", 0))
+    if bc_steps > 0:
+        if task is None:
+            bc_task = WheelLegRLTask(
+                config=config,
+                model_path=args.model,
+                scenario=scenario,
+                dt=dt,
+                duration=duration,
+                seed=args.seed,
+            )
+        else:
+            bc_task = task
+        obs_bc, actions_bc = collect_teacher_dataset(bc_task, trainer, bc_steps)
+        bc_losses = trainer.behavior_clone(
+            obs_bc,
+            actions_bc,
+            train_epochs=int(ppo_cfg.get("bc_train_epochs", 8)),
+            batch_size=int(ppo_cfg.get("bc_batch_size", 256)),
+        )
+        print(
+            "Behavior cloning pretrain loss: "
+            f"{float(np.mean(bc_losses)):.6f}" if bc_losses else "Behavior cloning skipped."
+        )
+        trainer.save(output, {"steps": 0, "scenario": scenario, "seed": args.seed, "bc_pretrain_steps": bc_steps})
+        if task is None:
+            bc_task.close()
 
     steps_done = 0
     best_mean_return = -np.inf

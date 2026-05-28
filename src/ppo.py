@@ -19,11 +19,17 @@ def mlp(input_dim: int, hidden_sizes: Iterable[int], output_dim: int) -> nn.Sequ
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, obs_dim: int, action_dim: int, hidden_sizes=(64, 64)):
+    def __init__(
+        self,
+        obs_dim: int,
+        action_dim: int,
+        hidden_sizes=(64, 64),
+        initial_log_std: float = -0.5,
+    ):
         super().__init__()
         self.actor = mlp(obs_dim, hidden_sizes, action_dim)
         self.critic = mlp(obs_dim, hidden_sizes, 1)
-        self.log_std = nn.Parameter(torch.full((action_dim,), -0.5))
+        self.log_std = nn.Parameter(torch.full((action_dim,), float(initial_log_std)))
 
     def distribution(self, obs: torch.Tensor) -> Normal:
         mean = torch.tanh(self.actor(obs))
@@ -141,7 +147,13 @@ class PPOTrainer:
         self.device = torch.device(device)
         ppo_cfg = config.get("ppo", {})
         hidden_sizes = tuple(ppo_cfg.get("hidden_sizes", [64, 64]))
-        self.model = ActorCritic(obs_dim, action_dim, hidden_sizes).to(self.device)
+        initial_log_std = float(ppo_cfg.get("initial_log_std", -0.5))
+        self.model = ActorCritic(
+            obs_dim,
+            action_dim,
+            hidden_sizes,
+            initial_log_std=initial_log_std,
+        ).to(self.device)
         self.obs_rms = RunningMeanStd(obs_dim)
         self.optimizer = torch.optim.Adam(
             self.model.parameters(),
@@ -337,6 +349,36 @@ class PPOTrainer:
                 )
         return losses
 
+    def behavior_clone(
+        self,
+        obs: np.ndarray,
+        actions: np.ndarray,
+        train_epochs: int,
+        batch_size: int,
+    ):
+        obs = np.asarray(obs, dtype=np.float32)
+        actions = np.asarray(actions, dtype=np.float32)
+        losses = []
+        indices = np.arange(obs.shape[0])
+        for _ in range(int(train_epochs)):
+            self.rng.shuffle(indices)
+            for start in range(0, len(indices), int(batch_size)):
+                idx = indices[start : start + int(batch_size)]
+                obs_t = self.tensor(obs[idx])
+                target_t = self.tensor(actions[idx])
+                pred = torch.tanh(self.model.actor(obs_t))
+                loss = torch.square(pred - target_t).mean()
+
+                self.optimizer.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(
+                    self.model.parameters(),
+                    float(self.config.get("ppo", {}).get("max_grad_norm", 0.5)),
+                )
+                self.optimizer.step()
+                losses.append(float(loss.item()))
+        return losses
+
     def save(self, path: str, extra: dict = None):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         checkpoint = {
@@ -355,9 +397,15 @@ def load_policy_checkpoint(path: str, device: str = "cpu"):
     checkpoint = torch.load(path, map_location=device, weights_only=False)
     config = checkpoint.get("config", {})
     hidden_sizes = tuple(config.get("ppo", {}).get("hidden_sizes", [64, 64]))
+    initial_log_std = float(config.get("ppo", {}).get("initial_log_std", -0.5))
     obs_dim = int(checkpoint.get("obs_dim", 18))
     action_dim = int(checkpoint.get("action_dim", 3))
-    model = ActorCritic(obs_dim, action_dim, hidden_sizes).to(device)
+    model = ActorCritic(
+        obs_dim,
+        action_dim,
+        hidden_sizes,
+        initial_log_std=initial_log_std,
+    ).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     obs_rms = RunningMeanStd(obs_dim)
